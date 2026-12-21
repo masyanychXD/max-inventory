@@ -4,10 +4,14 @@ create table if not exists public.inventory_items (
   name text not null check (char_length(trim(name)) between 1 and 100),
   quantity integer not null default 0 check (quantity >= 0),
   category text not null default 'Без категории',
+  room text not null default '',
   note text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Добавляем колонку и в уже существующую таблицу.
+alter table public.inventory_items add column if not exists room text not null default '';
 
 alter table public.inventory_items enable row level security;
 

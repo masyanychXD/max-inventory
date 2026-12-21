@@ -10,6 +10,7 @@ type Item = {
   name: string;
   quantity: number;
   category: string;
+  room: string;
   note: string;
   created_at: string;
   updated_at: string;
@@ -21,6 +22,7 @@ const supabase: SupabaseClient | null =
   url && anon ? createClient(url, anon) : null;
 
 const categories = ["Мебель", "Техника", "Канцелярия", "Оборудование", "Расходники", "Без категории"];
+const rooms = ["14 ауд.", "14А ауд.", "22 ауд.", "21 ауд."];
 
 export default function App() {
   const [items, setItems] = useState<Item[]>([]);
@@ -31,6 +33,7 @@ export default function App() {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [itemCategory, setItemCategory] = useState("Без категории");
+  const [room, setRoom] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -59,7 +62,7 @@ export default function App() {
   }, []);
 
   const filtered = useMemo(() => items.filter((item) => {
-    const matchesText = `${item.name} ${item.category} ${item.note}`.toLowerCase().includes(query.toLowerCase());
+    const matchesText = `${item.name} ${item.category} ${item.room} ${item.note}`.toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === "Все" || item.category === category;
     return matchesText && matchesCategory;
   }), [items, query, category]);
@@ -69,11 +72,11 @@ export default function App() {
 
   function openAdd() {
     setEditing(null); setName(""); setQuantity("1");
-    setItemCategory("Без категории"); setNote(""); setError(""); setModal(true);
+    setItemCategory("Без категории"); setRoom(""); setNote(""); setError(""); setModal(true);
   }
   function openEdit(item: Item) {
     setEditing(item); setName(item.name); setQuantity(String(item.quantity));
-    setItemCategory(item.category); setNote(item.note); setError(""); setModal(true);
+    setItemCategory(item.category); setRoom(item.room ?? ""); setNote(item.note); setError(""); setModal(true);
   }
 
   async function saveItem(e: React.FormEvent) {
@@ -82,9 +85,10 @@ export default function App() {
     const cleanName = name.trim();
     const parsedQuantity = Number(quantity);
     if (!cleanName) { setError("Укажи название предмета."); return; }
+    if (!room) { setError("Выбери помещение."); return; }
     if (!Number.isInteger(parsedQuantity) || parsedQuantity < 0) { setError("Количество должно быть целым числом от 0."); return; }
     setSaving(true); setError("");
-    const payload = { name: cleanName, quantity: parsedQuantity, category: itemCategory, note: note.trim(), updated_at: new Date().toISOString() };
+    const payload = { name: cleanName, quantity: parsedQuantity, category: itemCategory, room, note: note.trim(), updated_at: new Date().toISOString() };
     const result = editing
       ? await supabase.from("inventory_items").update(payload).eq("id", editing.id)
       : await supabase.from("inventory_items").insert(payload);
@@ -170,7 +174,7 @@ export default function App() {
         {filtered.map(item => <article className="item-card" key={item.id}>
           <div className="item-top">
             <div className="item-symbol"><Package size={21}/></div>
-            <div className="item-info"><h3>{item.name}</h3><span className="category-tag">{item.category}</span>{item.note && <p>{item.note}</p>}</div>
+            <div className="item-info"><h3>{item.name}</h3><span className="category-tag">{item.category}</span><span className="room-tag">{item.room || "Помещение не указано"}</span>{item.note && <p>{item.note}</p>}</div>
             <button className="more-button" onClick={() => openEdit(item)} aria-label="Редактировать"><Pencil size={17}/></button>
           </div>
           <div className="item-bottom">
@@ -196,6 +200,7 @@ export default function App() {
           <label>Количество<input type="number" min="0" step="1" value={quantity} onChange={e => setQuantity(e.target.value)}/></label>
           <label>Категория<select value={itemCategory} onChange={e => setItemCategory(e.target.value)}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
         </div>
+        <label>Помещение<select required value={room} onChange={e => setRoom(e.target.value)}><option value="" disabled>Выбери помещение</option>{rooms.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
         <label>Примечание <span className="optional">(необязательно)</span><textarea rows={3} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Например, хранится в шкафу № 2"/></label>
         {error && <div className="form-error">{error}</div>}
         <button className="submit-button" disabled={saving}>{saving ? "Сохраняем…" : <><Check size={18}/> {editing ? "Сохранить изменения" : "Добавить в инвентарь"}</>}</button>
